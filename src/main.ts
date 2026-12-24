@@ -1,7 +1,7 @@
 import "./style.css";
 import { catalogue } from "./catalogue.ts";
 import { formatPrix } from "./outils.ts";
-import { ajouterAuPanier, retirerDuPanier, nombreArticles, totalPanier } from "./panier.ts";
+import { ajouterAuPanier, retirerDuPanier, nombreArticles, totalPanier, quantiteDans } from "./panier.ts";
 import type { LignePanier, Produit } from "./types.ts";
 
 function trouver<T extends HTMLElement>(selecteur: string): T {
@@ -38,9 +38,21 @@ function creerCarte(produit: Produit): HTMLElement {
   bouton.type = "button";
   bouton.textContent = "Ajouter au panier";
 
+  const stock = document.createElement("p");
+  const reste = produit.stock - quantiteDans(panier, produit.id);
+
   if (produit.stock === 0) {
+    stock.textContent = "Rupture de stock";
     bouton.textContent = "Épuisé";
     bouton.disabled = true;
+  } else if (reste === 0) {
+    stock.textContent = "Tout le stock est dans votre panier";
+    bouton.textContent = "Stock atteint";
+    bouton.disabled = true;
+  } else if (reste <= 3) {
+    stock.textContent = `Plus que ${reste} disponible(s)`;
+  } else {
+    stock.textContent = `En stock : ${reste}`;
   }
 
   bouton.addEventListener("click", () => {
@@ -48,7 +60,7 @@ function creerCarte(produit: Produit): HTMLElement {
     afficherPanier();
   });
 
-  carte.append(titre, prix, bouton);
+  carte.append(titre, prix, stock, bouton);
   return carte;
 }
 
@@ -67,6 +79,7 @@ function creerLignePanier(ligne: LignePanier): HTMLLIElement {
   li.append(bouton);
   return li;
 }
+
 function produitsAffiches(): Produit[] {
   const categorie = filtreCategorie.value;
   const texte = champRecherche.value.trim().toLowerCase();
@@ -95,15 +108,11 @@ function afficherPanier(): void {
   listePanier.replaceChildren(...panier.map(creerLignePanier));
   zoneTotal.textContent = formatPrix(totalPanier(panier));
   compteur.textContent = String(nombreArticles(panier));
-
-  if (panier.length === 0) {
-    panierVide.style.display = "block";
-  } else {
-    panierVide.style.display = "none";
-  }
+  panierVide.hidden = panier.length > 0;
+  boutonVider.disabled = panier.length === 0;
+  afficherCatalogue();
 }
 
-afficherCatalogue();
 afficherPanier();
 champRecherche.addEventListener("input", afficherCatalogue);
 filtreCategorie.addEventListener("change", afficherCatalogue);
